@@ -91,12 +91,10 @@ The installer keeps `refind.conf.before-digital-hands` beside the live configura
 
 ### 6. Recover an interrupted installation
 
-If installation stopped after creating the backup but before switching the menu, both install and restore can refuse to continue. Make sure no other installer is running. Verify that the live menu matches the backup before archiving the partial files.
+If installation stopped after creating the backup but before switching the menu, both install and restore can refuse to continue. Make sure no other installer is running. The recovery command checks that the live menu matches the backup before moving any files.
 
 ```bash
-dir=/boot/efi/EFI/refind
-sudo cmp "$dir/refind.conf" "$dir/refind.conf.before-digital-hands" &&
-  sudo bash theme.sh recover "$dir"
+sudo bash theme.sh recover /boot/efi/EFI/refind
 ```
 
 On success, the script prints the name of a new `hands-recovery.*` directory inside the rEFInd folder. It moves the backup and any partial theme folder there and leaves the live menu untouched. Keep the archive, check free space and retry step 4. If the files differ, the backup is missing or the menu mentions `digital-hands`, stop and inspect the files. For a completed installation use step 5 instead. Never replace a locally edited menu blindly.

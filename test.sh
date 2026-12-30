@@ -85,7 +85,8 @@ for stage in backup assets; do
     mkdir "$d/digital-hands"
     cp Tux.png "$d/digital-hands/"
   fi
-  bash theme.sh recover "$d"
+  bash theme.sh recover "$d" > "$d/recovery.log"
+  grep -Fxq "Digital Hands recovery complete." "$d/recovery.log"
   cmp "$d/original" "$d/refind.conf"
   [[ ! -e "$backup" && ! -e "$d/digital-hands" ]]
   archive=( "$d"/hands-recovery.* )

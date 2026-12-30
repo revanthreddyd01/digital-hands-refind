@@ -118,4 +118,8 @@ CONF
   *) die "Use install, restore or recover." ;;
 esac
 sync
-echo "Digital Hands $1 complete."
+if [[ "$1" == recover ]]; then
+  echo "Digital Hands recovery complete."
+else
+  echo "Digital Hands $1 complete."
+fi
