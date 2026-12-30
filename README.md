@@ -89,6 +89,6 @@ To contribute, fork this repository, run `bash test.sh` and open a pull request.
 
 ## Credits and license
 
-Design direction, configuration and laptop testing by [@revanthreddyd01](https://github.com/revanthreddyd01). I used AI assistance for the artwork, scripts and documentation. The penguin is inspired by Larry Ewing’s Tux. This independent theme requires [rEFInd](https://www.rodsbooks.com/refind/).
+Design direction, configuration and laptop testing by [@revanthreddyd01](https://github.com/revanthreddyd01). The penguin is inspired by Larry Ewing’s Tux. This independent theme requires [rEFInd](https://www.rodsbooks.com/refind/).
 
 The code and documentation are available under the [MIT License](LICENSE). Third-party trademarks and rights in the reference artwork remain with their owners. This repository does not distribute boot loader binaries.
