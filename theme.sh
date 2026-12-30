@@ -5,12 +5,20 @@ src=$(cd "$(dirname "$0")" && pwd)
 die() { echo "$*" >&2; exit 1; }
 [ "$#" -eq 2 ] || die "Usage: bash theme.sh install|restore|recover /path/to/EFI/refind"
 cd -- "$2"
-[ -s refind.conf ] && [ -s refind_x64.efi ] || die "Expected an existing x64 rEFInd installation."
+if [[ "$1" == install && "$(pwd -P)" != */EFI/refind ]]; then
+  die "Install requires a directory whose real path ends in /EFI/refind."
+fi
+if [[ ! -s refind.conf || ! -s refind_x64.efi ]]; then
+  die "Expected an existing x64 rEFInd installation."
+fi
 backup=refind.conf.before-digital-hands
 tmp=$(mktemp ./digital-hands.XXXXXX)
 trap 'rm -f "$tmp"' EXIT
 case "$1" in
   install)
+    if [[ $(LC_ALL=C head -c 3 refind.conf) == $'\xEF\xBB\xBF' ]]; then
+      die "refind.conf starts with a UTF-8 BOM, which this installer does not support."
+    fi
     if [[ -e "$backup" || -e digital-hands ]]; then
       if [[ ! -s "$backup" ]] || ! cmp -s refind.conf digital-hands/installed.conf; then
         die "Incomplete install or changed menu. Inspect the backup before continuing."
@@ -53,6 +61,7 @@ CONF
             fail("Expected a quoted menu name and opening brace on one line")
           block=1
           target=($0 ~ /^[[:space:]]*menuentry[[:space:]]+"Linux"[[:space:]]*[{]/)
+          if (target && tolower($0) ~ /disabled/) fail("Linux menu entry contains disabled")
           if (target && ++targets>1) fail("Multiple Linux menu entries")
         } else if ($0 ~ /^[[:space:]]*[}][[:space:]]*(#.*)?$/) {
           if (!block) fail("Unexpected closing brace")
@@ -61,6 +70,8 @@ CONF
           fail("Nested or inline blocks are unsupported")
         } else if (!block && key ~ /^(banner|banner_scale|selection_big|hideui)$/) {
           next
+        } else if (target && tolower($0) ~ /disabled/) {
+          fail("Linux menu entry contains disabled")
         } else if (target && key=="icon") {
           if (NF<2 || $2 ~ /^#/ || ++icons>1) fail("Expected one Linux icon path")
           print "    icon /EFI/refind/digital-hands/Tux.png"
@@ -111,9 +122,16 @@ CONF
     cmp "$backup" "$tmp"
     mv -f "$tmp" refind.conf
     sync
-    rm digital-hands/{installed.conf,wallpaper.png,emerald.png,Tux.png}
-    rmdir digital-hands
-    rm "$backup"
+    rm -f -- digital-hands/installed.conf digital-hands/wallpaper.png \
+      digital-hands/emerald.png digital-hands/Tux.png
+    if [[ -n "$(find digital-hands -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
+      archive=$(mktemp -d ./hands-recovery.XXXXXX)
+      mv digital-hands "$archive/"
+      echo "Archived leftover files in $archive/digital-hands."
+    else
+      rmdir digital-hands
+    fi
+    rm -f -- "$backup"
     ;;
   *) die "Use install, restore or recover." ;;
 esac

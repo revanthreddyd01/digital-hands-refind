@@ -27,7 +27,7 @@ I wanted my HP OMEN to ask me which operating system to start every time I turne
 
 ### 1. Check compatibility
 
-This Bash installer targets x64 rEFInd at `/EFI/refind` on a mounted EFI partition. It expects a working manual menu with `scanfor manual` and a `menuentry "Linux" {` block containing one `icon` line. Both operating systems should already boot. Configurations with includes or text mode require manual review.
+This Bash installer targets x64 rEFInd whose **real directory path ends in `/EFI/refind`** on a mounted EFI partition; install rejects other paths because its Linux icon path is fixed to `/EFI/refind`. Restore and recovery are not restricted to that path. It expects a working manual menu with `scanfor manual` and a `menuentry "Linux" {` block containing one `icon` line, and refuses a Linux menu entry containing `disabled`. A `refind.conf` beginning with a UTF-8 BOM is also rejected. Both operating systems should already boot. Configurations with includes or text mode require manual review.
 
 **Example of the supported format** · Compare this snippet with your own configuration. Keep your working loader paths and Windows entry.
 
@@ -101,6 +101,8 @@ sudo bash theme.sh recover /boot/efi/EFI/refind
 
 On success, the script prints the name of a new `hands-recovery.*` directory inside the rEFInd folder. It moves the backup and any partial theme folder there and leaves the live menu untouched. Keep the archive, check free space and retry step 4. If the files differ, the backup is missing or the menu mentions `digital-hands`, stop and inspect the files. For a completed installation use step 5 instead. Never replace a locally edited menu blindly.
 
+Restore removes the known theme files and backup after putting the original menu back. Any unexpected files left in `digital-hands/` (for example `.DS_Store`) are preserved in a new `hands-recovery.*` archive so they cannot interrupt restore.
+
 ## Troubleshooting
 
 | Symptom | Check |
@@ -113,7 +115,7 @@ On success, the script prints the name of a new `hands-recovery.*` directory ins
 
 I tested the visual design on an HP OMEN 16 with Pop!_OS and Windows 11. The packaged installer and rollback were tested in a simulated EFI folder. Other firmware and resolutions may display the menu differently.
 
-GitHub Actions runs `shellcheck theme.sh test.sh` and `bash test.sh` on pushes to `main` and on pull requests. Tests cover repeat installs, interrupted installs, rollback, changed assets, local edits, nested entries, stray braces and text mode.
+GitHub Actions runs `shellcheck theme.sh test.sh` and `bash test.sh` on pushes to `main` and on pull requests. Tests cover repeat installs, interrupted installs, rollback, changed assets, local edits, rejected install paths and menus, UTF-8 BOM detection, restore with leftover files, nested entries, stray braces and text mode.
 
 To contribute, fork this repository, run `bash test.sh` and open a pull request. For display issues, include your resolution and rEFInd version. Remove personal details and disk identifiers from screenshots.
 
