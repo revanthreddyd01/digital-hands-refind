@@ -49,9 +49,11 @@ CONF
         failed=1
         exit 1
       }
-      /^[[:space:]]*(#|$)/ {print; next}
+      /^[[:space:]]*(#|$)/ {sub(/\r$/, "", $0); print; next}
       {
+        sub(/\r$/, "", $0)
         key=tolower($1)
+        sub(/\r$/, "", key)
         if (target && key=="disabled") fail("Linux menu entry contains disabled")
         if (key=="scanfor") {
           if (block || ++scans>1 || $0 !~ /^[[:space:]]*scanfor[[:space:]]+manual[[:space:]]*(#.*)?$/)

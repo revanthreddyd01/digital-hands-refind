@@ -106,6 +106,9 @@ sed -i 's/"Linux" {/"Other" { # "Linux" {/' "$d/refind.conf"
 reject 'one Linux entry'
 sed -i '/systemd-bootx64/a\\    disabled' "$d/refind.conf"
 reject 'contains disabled'
+sed -i '/systemd-bootx64/a\\    disabled' "$d/refind.conf"
+sed -i 's/$/\r/' "$d/refind.conf"
+reject 'contains disabled'
 printf '\357\273\277' > "$d/refind.conf"
 cat "$d/original" >> "$d/refind.conf"
 reject 'UTF-8 BOM'
