@@ -1,2 +1,94 @@
-# digital-hands-refind
-A green glass rEFInd theme for Windows and Linux dual boot, with pixel-lit hands, a high-contrast Tux icon and a reversible Bash installer.
+# Digital Hands · rEFInd
+
+A dark dual-boot theme for Windows and Linux. Two pixel-lit hands frame the operating systems, and a green glass highlight follows the selection.
+
+![Digital Hands concept with Windows and Linux framed by green pixel art](preview.png)
+
+*Design preview. The installed menu uses your existing Windows icon, tool row and labels. The final penguin and selection tile are shown below.*
+
+| Linux icon | Selection tile | Background |
+| :---: | :---: | :---: |
+| ![Tux](Tux.png) | ![Green glass](emerald.png) | <img src="wallpaper.png" width="260" alt="Digital hands wallpaper"> |
+
+## Why I built it
+
+I wanted my HP OMEN to ask me which operating system to start every time I turned it on. My Pop!_OS boot menu only listed Linux, even though the firmware could start Windows 11. The two systems had separate EFI partitions.
+
+1. **Find the working boot paths.** I compared the entries from `bootctl list` and `efibootmgr -v`. I kept Windows Boot Manager and used the existing systemd-boot loader for Pop!_OS.
+2. **Simplify the menu.** rEFInd detected multiple ways to start Linux. I configured two manual entries and set `timeout 0` so I could choose at my own pace.
+3. **Design for the selection.** I chose a black background with green hands and left space between the fingertips. A separate transparent tile makes the highlight move with the arrow keys.
+4. **Fix the disappearing penguin.** The original penguin blended into the wallpaper when Windows was selected. One replacement showed up as a striped square. I checked the copied file and icon path, then verified the new outlined Tux on the laptop after rebooting.
+
+## Install on an existing rEFInd menu
+
+**Already using the original Digital Hands theme?** Keep your working setup. You do not need to reinstall it to share this repository.
+
+### 1. Check compatibility
+
+This Bash installer targets x64 rEFInd at `/EFI/refind` on a mounted EFI partition. It expects a working manual menu with `scanfor manual` and a `menuentry "Linux" {` block containing one `icon` line. Both operating systems should already boot. Configurations with includes or text mode require manual review.
+
+The installer changes the wallpaper, selection tile, hidden interface elements and Linux icon. It preserves loader paths, volumes, timeout and OS defaults. It does not install rEFInd or change firmware boot order.
+
+### 2. Download and test
+
+[Download the project ZIP](https://github.com/revanthreddyd01/digital-hands-refind/archive/refs/heads/main.zip) and open a terminal inside the extracted folder, or clone it with Git.
+
+```bash
+git clone https://github.com/revanthreddyd01/digital-hands-refind.git
+cd digital-hands-refind
+```
+
+Read the installer and run the test without administrator privileges. The test uses a temporary directory.
+
+```bash
+cat theme.sh
+bash test.sh
+```
+
+### 3. Check the EFI mount and back up
+
+These commands assume Linux mounts the EFI partition at `/boot/efi`. If the mount or directory is missing, stop and confirm your setup. Keep the backup outside the EFI partition.
+
+```bash
+findmnt /boot/efi
+sudo cat /boot/efi/EFI/refind/refind.conf
+sudo cp -i /boot/efi/EFI/refind/refind.conf "$HOME/refind-before-hands.conf"
+```
+
+### 4. Apply and verify
+
+```bash
+sudo bash theme.sh install /boot/efi/EFI/refind
+```
+
+Wait for the completion message. Save your work, restart and use the arrow keys to highlight each icon. Press Enter to boot. The theme keeps your current countdown setting. My setup uses `timeout 0` to wait indefinitely.
+
+### 5. Restore the previous menu
+
+Run this from the project folder.
+
+```bash
+sudo bash theme.sh restore /boot/efi/EFI/refind
+```
+
+The installer keeps `refind.conf.before-digital-hands` beside the live configuration. If you edit the menu after installation, automatic restore stops to protect those edits. Compare the backup with the live file before restoring manually. If rEFInd is inaccessible, use your firmware boot menu to start your existing Linux entry and recover the backup.
+
+## Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| Striped square | Compare the installed icon with the copy in this repository using `sudo cmp Tux.png /boot/efi/EFI/refind/digital-hands/Tux.png`. A successful comparison produces no output. |
+| No wallpaper | Check for a later `hideui banner` directive and confirm which rEFInd installation the firmware loaded. |
+| Missing Windows entry | Confirm that Windows boots from firmware first. The theme only styles existing entries. |
+
+## Testing and contributions
+
+I tested the visual design on an HP OMEN 16 with Pop!_OS and Windows 11. The packaged installer and rollback were tested in a simulated EFI folder. Other firmware and resolutions may display the menu differently.
+
+To contribute, fork this repository, run `bash test.sh` and open a pull request. For display issues, include your resolution and rEFInd version. Remove personal details and disk identifiers from screenshots.
+
+## Credits and license
+
+Design direction, configuration and laptop testing by [@revanthreddyd01](https://github.com/revanthreddyd01). I used AI assistance for the artwork, scripts and documentation. The penguin is inspired by Larry Ewing’s Tux. This independent theme requires [rEFInd](https://www.rodsbooks.com/refind/).
+
+The code and documentation are available under the [MIT License](LICENSE). Third-party trademarks and rights in the reference artwork remain with their owners. This repository does not distribute boot loader binaries.
