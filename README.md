@@ -27,6 +27,18 @@ I wanted my HP OMEN to ask me which operating system to start every time I turne
 
 This Bash installer targets x64 rEFInd at `/EFI/refind` on a mounted EFI partition. It expects a working manual menu with `scanfor manual` and a `menuentry "Linux" {` block containing one `icon` line. Both operating systems should already boot. Configurations with includes or text mode require manual review.
 
+**Example of the supported format** · Compare this snippet with your own configuration. Keep your working loader paths and Windows entry.
+
+```conf
+scanfor manual
+menuentry "Linux" {
+    loader /EFI/systemd/systemd-bootx64.efi
+    icon /EFI/refind/icons/os_linux.png
+}
+```
+
+Use one lowercase `scanfor manual` line. Each entry needs a quoted name, an opening brace on the same line and a closing brace on its own line. Other OS entries can coexist. The installer rejects duplicate Linux entries, missing or duplicate Linux icons, nested blocks, active `include` directives and text mode before writing the backup. It only supports this simple format.
+
 The installer changes the wallpaper, selection tile, hidden interface elements and Linux icon. It preserves loader paths, volumes, timeout and OS defaults. It does not install rEFInd or change firmware boot order.
 
 ### 2. Download and test
@@ -61,6 +73,8 @@ sudo cp -i /boot/efi/EFI/refind/refind.conf "$HOME/refind-before-hands.conf"
 sudo bash theme.sh install /boot/efi/EFI/refind
 ```
 
+**Running install twice** · If the menu and all three assets still match the installed version and the backup exists, the second run succeeds without changing the files. If the menu or assets differ, or the installation looks incomplete, it stops and preserves the original backup. Review any edits before restoring and reinstalling.
+
 Wait for the completion message. Save your work, restart and use the arrow keys to highlight each icon. Press Enter to boot. The theme keeps your current countdown setting. My setup uses `timeout 0` to wait indefinitely.
 
 ### 5. Restore the previous menu
@@ -84,6 +98,8 @@ The installer keeps `refind.conf.before-digital-hands` beside the live configura
 ## Testing and contributions
 
 I tested the visual design on an HP OMEN 16 with Pop!_OS and Windows 11. The packaged installer and rollback were tested in a simulated EFI folder. Other firmware and resolutions may display the menu differently.
+
+GitHub Actions runs `shellcheck theme.sh test.sh` and `bash test.sh` on pushes and pull requests. Tests exercise repeat installs, rollback, local edits and rejection of ambiguous menus.
 
 To contribute, fork this repository, run `bash test.sh` and open a pull request. For display issues, include your resolution and rEFInd version. Remove personal details and disk identifiers from screenshots.
 
