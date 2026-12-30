@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 set -eu
 cd "$(dirname "$0")"
-d=$(mktemp -d)
-trap 'rm -rf "$d"' EXIT
+base=$(mktemp -d)
+trap 'rm -rf "$base"' EXIT
+d="$base/EFI/refind"
+mkdir -p "$d"
 echo placeholder > "$d/refind_x64.efi"
 cat > "$d/original" <<'CONF'
 timeout 0
@@ -53,6 +55,31 @@ reject() {
   [[ ! -e "$backup" && ! -e "$d/digital-hands" ]]
   cp "$d/original" "$d/refind.conf"
 }
+
+wrong="$base/wrong-location"
+mkdir "$wrong"
+mkdir -p "$base/alias/EFI"
+ln -s "$wrong" "$base/alias/EFI/refind"
+cp "$d/original" "$wrong/refind.conf"
+cp "$d/refind_x64.efi" "$wrong/refind_x64.efi"
+if bash theme.sh install "$base/alias/EFI/refind" 2>"$d/error"; then exit 1; fi
+grep -Fq 'real path ends in /EFI/refind' "$d/error"
+cmp "$d/original" "$wrong/refind.conf"
+[[ ! -e "$wrong/refind.conf.before-digital-hands" && ! -e "$wrong/digital-hands" ]]
+cp "$d/themed" "$wrong/refind.conf"
+cp "$d/original" "$wrong/refind.conf.before-digital-hands"
+mkdir "$wrong/digital-hands"
+cp "$d/themed" "$wrong/digital-hands/installed.conf"
+bash theme.sh restore "$wrong"
+cmp "$d/original" "$wrong/refind.conf"
+cp "$d/original" "$wrong/refind.conf.before-digital-hands"
+mkdir "$wrong/digital-hands"
+echo partial > "$wrong/digital-hands/partial"
+bash theme.sh recover "$wrong"
+archive=( "$wrong"/hands-recovery.* )
+cmp "$d/original" "${archive[0]}/refind.conf.before-digital-hands"
+grep -Fxq partial "${archive[0]}/digital-hands/partial"
+
 printf 'menuentry "Linux" {\n}\n' >> "$d/refind.conf"
 reject 'Multiple Linux'
 echo '  INCLUDE extra.conf' >> "$d/refind.conf"
@@ -77,6 +104,39 @@ sed -i '/os_linux/a\\    options "example={value}"' "$d/refind.conf"
 reject 'Nested or inline'
 sed -i 's/"Linux" {/"Other" { # "Linux" {/' "$d/refind.conf"
 reject 'one Linux entry'
+sed -i '/systemd-bootx64/a\\    disabled' "$d/refind.conf"
+reject 'contains disabled'
+sed -i '/systemd-bootx64/a\\    disabled' "$d/refind.conf"
+sed -i 's/$/\r/' "$d/refind.conf"
+reject 'contains disabled'
+printf '\357\273\277' > "$d/refind.conf"
+cat "$d/original" >> "$d/refind.conf"
+reject 'UTF-8 BOM'
+
+cp "$d/original" "$d/refind.conf"
+sed -i '/systemd-bootx64/a\\    options "audit=disabled"' "$d/refind.conf"
+cp "$d/refind.conf" "$d/expected"
+bash theme.sh install "$d" > "$d/install.log"
+grep -Fq 'options "audit=disabled"' "$d/refind.conf"
+bash theme.sh restore "$d"
+cmp "$d/expected" "$d/refind.conf"
+
+cp "$d/original" "$d/refind.conf"
+sed -i 's|loader /EFI/systemd/systemd-bootx64.efi|loader /EFI/systemd/systemd-bootx64.efi # not disabled|' "$d/refind.conf"
+cp "$d/refind.conf" "$d/expected"
+bash theme.sh install "$d" > "$d/install.log"
+grep -Fq '# not disabled' "$d/refind.conf"
+bash theme.sh restore "$d"
+cmp "$d/expected" "$d/refind.conf"
+
+cp "$d/original" "$d/refind.conf"
+sed -i 's/menuentry "Linux" {/menuentry "Linux" { # disabled/' "$d/refind.conf"
+cp "$d/refind.conf" "$d/expected"
+bash theme.sh install "$d" > "$d/install.log"
+grep -Fq 'menuentry "Linux" { # disabled' "$d/refind.conf"
+bash theme.sh restore "$d"
+cmp "$d/expected" "$d/refind.conf"
+cp "$d/original" "$d/refind.conf"
 
 # Simulate an interruption before and after asset copying.
 for stage in backup assets; do
@@ -97,6 +157,11 @@ for stage in backup assets; do
   mv "${archive[0]}" "$d/saved-$stage"
 done
 bash theme.sh install "$d"
+printf 'Finder metadata' > "$d/digital-hands/.DS_Store"
+cp "$d/digital-hands/.DS_Store" "$d/leftover.expected"
 bash theme.sh restore "$d"
 cmp "$d/original" "$d/refind.conf"
+[[ ! -e "$d/digital-hands" && ! -e "$backup" ]]
+archive=( "$d"/hands-recovery.* )
+cmp "$d/leftover.expected" "${archive[0]}/digital-hands/.DS_Store"
 echo "All tests passed."
