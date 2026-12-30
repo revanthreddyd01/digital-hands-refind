@@ -4,9 +4,21 @@
 
 A dark dual-boot theme for Windows and Linux. Two pixel-lit hands frame the operating systems, and a green glass highlight follows the selection.
 
-![Digital Hands concept with Windows and Linux framed by green pixel art](preview.png)
+![rEFInd switching between Windows and Linux in a 1280 × 720 UEFI virtual machine](selection.gif)
 
-*Design preview. The installed menu uses your existing Windows icon, tool row and labels. The final penguin and selection tile are shown below.*
+The animation alternates two actual rEFInd captures from QEMU. The [original concept](preview.png) shows the design before testing. Your existing Windows icon, tool row and labels may differ.
+
+## Boot screens
+
+| Boot mode | What I checked |
+| --- | --- |
+| [1920 × 1080](boot-1920.png) | Original wallpaper size. Both icons sit between the fingertips with room around the selection. |
+| [1280 × 720](boot-1280.png) | Both selections and the label fit. The hands retain their proportions. |
+| [1024 × 768](boot-1024.png) | Both icons fit with less space at the sides. Full-screen scaling stretches the hands vertically. |
+
+![Linux highlighted on a 1920 × 1080 virtual boot screen](boot-1920.png)
+
+These captures use rEFInd 0.14.2, QEMU and OVMF with a virtual FAT disk, a fallback EFI launcher and two stand-in loader entries. Each mode was checked with Windows and Linux selected. No operating system was launched in this test.
 
 | Linux icon | Selection tile | Background |
 | :---: | :---: | :---: |
@@ -23,11 +35,17 @@ I wanted my HP OMEN to ask me which operating system to start every time I turne
 
 ## Install on an existing rEFInd menu
 
-**Already using the original Digital Hands theme?** Keep your working setup. You do not need to reinstall it to share this repository.
+**Before installing, back up the entire EFI partition to another drive and test a recovery USB or another independent way to boot.** If you cannot recover the machine, stop here. An existing working setup can stay as it is.
 
 ### 1. Check compatibility
 
-This Bash installer targets x64 rEFInd whose **real directory path ends in `/EFI/refind`** on a mounted EFI partition; install rejects other paths because its Linux icon path is fixed to `/EFI/refind`. Restore and recovery are not restricted to that path. It expects a working manual menu with `scanfor manual` and a `menuentry "Linux" {` block containing one `icon` line, and refuses a Linux menu entry containing `disabled`. A `refind.conf` beginning with a UTF-8 BOM is also rejected. Both operating systems should already boot. Configurations with includes or text mode require manual review.
+| Component | Supported by this installer |
+| --- | --- |
+| Host | Linux with Bash, GNU coreutils, awk, grep, find, and util-linux (`findmnt`, `lsblk`, `flock`). |
+| Boot manager | Working x64 rEFInd with `refind.conf` and `refind_x64.efi`. Boot Windows and Linux successfully before applying the theme. |
+| Mount | A directly mounted, writable `vfat` EFI System Partition with the GPT ESP type or MBR type `0xef`. The physical directory path must end in `/EFI/refind`. |
+| Menu | One `scanfor manual`, one enabled entry named `"Linux"` and one icon in that entry. A leading UTF-8 BOM, includes, text mode and nested entries are unsupported. |
+| Other layouts | Install stops if it cannot verify the partition. Restore and recovery still accept older paths. Check the target yourself before using either. |
 
 **Example of the supported format** · Compare this snippet with your own configuration. Keep your working loader paths and Windows entry.
 
@@ -47,14 +65,13 @@ The installer changes the wallpaper, selection tile, hidden interface elements a
 
 ### 2. Download and test
 
-[Download Digital Hands v1.0.0 (ZIP)](https://github.com/revanthreddyd01/digital-hands-refind/archive/refs/tags/v1.0.0.zip) and open a terminal inside the extracted folder, or clone it with Git.
+Use the same revision of the scripts, assets and guide throughout. The [published v1.0.0 ZIP](https://github.com/revanthreddyd01/digital-hands-refind/archive/refs/tags/v1.0.0.zip) has its own [earlier instructions](https://github.com/revanthreddyd01/digital-hands-refind/blob/v1.0.0/README.md). To test this revision, use **Code → Download ZIP** on the branch you are reviewing and open a terminal in the extracted directory.
 
 ```bash
-git clone https://github.com/revanthreddyd01/digital-hands-refind.git
-cd digital-hands-refind
+sha256sum -c SHA256SUMS
 ```
 
-Read the installer and run the test without administrator privileges. The test uses a temporary directory.
+Every listed file should report `OK`. This manifest detects corruption or mixed versions. It does not authenticate the download. Read the installer and run the test without administrator privileges. The test uses a temporary directory.
 
 ```bash
 cat theme.sh
@@ -63,13 +80,27 @@ bash test.sh
 
 ### 3. Check the EFI mount and back up
 
-These commands assume Linux mounts the EFI partition at `/boot/efi`. If the mount or directory is missing, stop and confirm your setup. Keep the backup outside the EFI partition.
+These examples assume your EFI partition is mounted at `/boot/efi`. Check the device against the EFI partition your firmware uses. If the mount or directory is missing, stop and confirm your setup.
 
 ```bash
-findmnt /boot/efi
+findmnt -M /boot/efi -o SOURCE,FSTYPE,OPTIONS
+lsblk -o NAME,FSTYPE,PARTTYPE,MOUNTPOINTS
 sudo cat /boot/efi/EFI/refind/refind.conf
-sudo cp -i /boot/efi/EFI/refind/refind.conf "$HOME/refind-before-hands.conf"
+sudo du -sh /boot/efi
 ```
+
+Connect a separate backup drive and confirm its mount and available space. Replace the example path below with its actual mount point. The archive includes **all files on the mounted ESP**. Keep it private. Repeat for each relevant EFI partition. Confirm you can access the backup from your tested recovery environment before continuing.
+
+```bash
+backup_drive=/media/your-user/BACKUP
+archive="$backup_drive/efi-before-hands-$(date +%Y%m%d-%H%M%S).tar"
+findmnt -M "$backup_drive" &&
+  findmnt -M /boot/efi &&
+  sudo tar --one-file-system -C /boot/efi -cf "$archive" . &&
+  sudo tar -C /boot/efi -df "$archive"
+```
+
+Stop on any error or difference. A successful comparison is silent. Keep the archive outside the EFI partition even after a successful install.
 
 ### 4. Apply and verify
 
@@ -93,7 +124,7 @@ The installer keeps `refind.conf.before-digital-hands` beside the live configura
 
 ### 6. Recover an interrupted installation
 
-If installation stopped after creating the backup but before switching the menu, both install and restore can refuse to continue. Make sure no other installer is running. The recovery command checks that the live menu matches the backup before moving any files.
+Use recovery if installation stopped after making the backup but before switching menus, or if restore put the old menu back but failed during cleanup. The live configuration must still match the backup. If restore stopped while the themed menu is still active, correct the underlying error and retry restore. Make sure no other installer is running.
 
 ```bash
 sudo bash theme.sh recover /boot/efi/EFI/refind
@@ -107,20 +138,21 @@ Restore removes the known theme files and backup after putting the original menu
 
 | Symptom | Check |
 | --- | --- |
+| Mount or partition check fails | Confirm the exact mount point with `findmnt -M` and the device type with `lsblk`. A folder named `EFI/refind` alone is insufficient. Avoid overriding the check. |
 | Striped square | Compare the installed icon with the copy in this repository using `sudo cmp Tux.png /boot/efi/EFI/refind/digital-hands/Tux.png`. A successful comparison produces no output. |
 | No wallpaper | Check for a later `hideui banner` directive and confirm which rEFInd installation the firmware loaded. |
 | Missing Windows entry | Confirm that Windows boots from firmware first. The theme only styles existing entries. |
 
 ## Testing and contributions
 
-I tested the visual design on an HP OMEN 16 with Pop!_OS and Windows 11. The packaged installer and rollback were tested in a simulated EFI folder. Other firmware and resolutions may display the menu differently.
+I tested the original visual design on an HP OMEN 16 with Pop!_OS and Windows 11. The current installer uses simulated mount metadata for positive tests and a real unmounted directory for a negative test. Independent physical dual-boot results for this revision are pending.
 
 GitHub Actions runs `shellcheck theme.sh test.sh` and `bash test.sh` on pushes to `main` and on pull requests. Tests cover repeat installs, interrupted installs, rollback, changed assets, local edits, rejected install paths and menus, UTF-8 BOM detection, restore with leftover files, nested entries, stray braces and text mode.
 
-To contribute, fork this repository, run `bash test.sh` and open a pull request. For display issues, include your resolution and rEFInd version. Remove personal details and disk identifiers from screenshots.
+The suite injects failures during backup, asset copying, menu replacement, restore and cleanup. See [contribution and hardware testing instructions](CONTRIBUTING.md) and the [release draft](RELEASE.md).
 
 ## Credits and license
 
 Design direction, configuration and laptop testing by [@revanthreddyd01](https://github.com/revanthreddyd01). The penguin is inspired by Larry Ewing’s Tux. This independent theme requires [rEFInd](https://www.rodsbooks.com/refind/).
 
-The code and documentation are available under the [MIT License](LICENSE). Third-party trademarks and rights in the reference artwork remain with their owners. This repository does not distribute boot loader binaries.
+The [MIT License](LICENSE) covers the scripts and documentation text. The artwork and screen captures have no separate reuse license here. Third-party logos, reference artwork and rEFInd icons remain subject to their respective owners’ terms. This repository does not distribute boot loader binaries.
