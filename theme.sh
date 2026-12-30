@@ -5,15 +5,42 @@ src=$(cd "$(dirname "$0")" && pwd)
 die() { echo "$*" >&2; exit 1; }
 [ "$#" -eq 2 ] || die "Usage: bash theme.sh install|restore|recover /path/to/EFI/refind"
 cd -- "$2"
-if [[ "$1" == install && "$(pwd -P)" != */EFI/refind ]]; then
-  die "Install requires a directory whose real path ends in /EFI/refind."
+if [[ "$1" == install ]]; then
+  target=$(pwd -P)
+  [[ "$target" == */EFI/refind ]] ||
+    die "Install requires a directory whose real path ends in /EFI/refind."
+  esp=${target%/EFI/refind}
+  # Check the mount itself, not the parent filesystem of an unmounted ESP.
+  mount_info=$(findmnt -rn -M "${esp:-/}" -o FSTYPE,FSROOT,VFS-OPTIONS,SOURCE) ||
+    die "No EFI mount found. Check the mount point before installing."
+  [[ "$mount_info" != *$'\n'* ]] || die "Ambiguous EFI mount."
+  read -r fs root options device <<< "$mount_info"
+  [[ "$fs" == vfat && "$root" == / && ",$options," == *,rw,* && "$device" == /dev/* ]] ||
+    die "Expected a writable vfat EFI partition mounted at its root."
+  [[ $(findmnt -rn -T "$target" -o FSTYPE,FSROOT,VFS-OPTIONS,SOURCE) == "$mount_info" ]] ||
+    die "rEFInd is on a different mount."
+  parttype=$(lsblk -dnro PARTTYPE -- "$device") || die "Cannot identify EFI partition type."
+  case "${parttype,,}" in
+    c12a7328-f81f-11d2-ba4b-00a0c93ec93b|0xef) ;;
+    *) die "Expected EFI System Partition type on $device." ;;
+  esac
 fi
+exec 9< .
+flock -n 9 || die "Another theme operation is in progress."
 if [[ ! -s refind.conf || ! -s refind_x64.efi ]]; then
   die "Expected an existing x64 rEFInd installation."
 fi
 backup=refind.conf.before-digital-hands
+for path in refind.conf "$backup" digital-hands digital-hands/installed.conf; do
+  [[ ! -L "$path" ]] || die "Unexpected symbolic link at $path."
+done
 tmp=$(mktemp ./digital-hands.XXXXXX)
-trap 'rm -f "$tmp"' EXIT
+staged_backup=
+cleanup() {
+  rm -f -- "$tmp"
+  if [[ -n "$staged_backup" ]]; then rm -f -- "$staged_backup"; fi
+}
+trap cleanup EXIT
 case "$1" in
   install)
     if [[ $(LC_ALL=C head -c 3 refind.conf) == $'\xEF\xBB\xBF' ]]; then
@@ -89,15 +116,22 @@ CONF
     for file in wallpaper.png emerald.png Tux.png; do
       test -s "$src/$file" || die "Missing $file"
     done
-    (set -C; cat refind.conf > "$backup")
-    cmp refind.conf "$backup"
+    # Publish only a complete, verified backup, even on a short write.
+    staged_backup=$(mktemp ./digital-hands.backup.XXXXXX)
+    cat refind.conf > "$staged_backup"
+    cmp refind.conf "$staged_backup"
+    mv -nT "$staged_backup" "$backup"
+    [[ ! -e "$staged_backup" ]] || die "Backup already exists."
+    staged_backup=
     mkdir digital-hands
     for file in wallpaper.png emerald.png Tux.png; do
       cp "$src/$file" digital-hands/
       cmp "$src/$file" "digital-hands/$file"
     done
     cp "$tmp" digital-hands/installed.conf
+    cmp "$tmp" digital-hands/installed.conf
     sync
+    cmp -s refind.conf "$backup" || die "Menu changed during install. Inspect backup."
     mv -f "$tmp" refind.conf
     ;;
   recover)
@@ -120,6 +154,7 @@ CONF
     cmp -s refind.conf digital-hands/installed.conf || die "Menu changed since installation. Review the backup manually."
     cp "$backup" "$tmp"
     cmp "$backup" "$tmp"
+    cmp -s refind.conf digital-hands/installed.conf || die "Menu changed during restore."
     mv -f "$tmp" refind.conf
     sync
     rm -f -- digital-hands/installed.conf digital-hands/wallpaper.png \

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -eu
+set -euo pipefail
 cd "$(dirname "$0")"
 base=$(mktemp -d)
 trap 'rm -rf "$base"' EXIT
@@ -22,6 +22,50 @@ menuentry "Linux" {
 }
 CONF
 cp "$d/original" "$d/refind.conf"
+# Check the real findmnt refusal first. All successful installs below use
+# simulated mount metadata, never an actual ESP or a production bypass.
+if bash theme.sh install "$d" 2>"$d/error"; then exit 1; fi
+grep -Fq 'No EFI mount' "$d/error"
+cmp "$d/original" "$d/refind.conf"
+mkdir "$base/bin"
+cat > "$base/bin/findmnt" <<'SH'
+#!/usr/bin/env bash
+set -eu
+[[ "$1" == -rn && "$4" == -o && "$5" == FSTYPE,FSROOT,VFS-OPTIONS,SOURCE ]]
+case "$2:$3" in
+  "-M:$fixture_mount") ;;
+  "-T:$fixture_mount/EFI/refind")
+    if [[ ${nested_mount:-} ]]; then echo 'vfat / rw /dev/other'; exit; fi ;;
+  *) exit 1 ;;
+esac
+echo "${fixture_info-vfat / rw,nosuid /dev/mock}"
+SH
+cat > "$base/bin/lsblk" <<'SH'
+#!/usr/bin/env bash
+[[ "$*" == "-dnro PARTTYPE -- /dev/mock" ]] || exit 1
+echo "${fixture_type-c12a7328-f81f-11d2-ba4b-00a0c93ec93b}"
+SH
+chmod +x "$base/bin/"*
+export fixture_mount="$base" PATH="$base/bin:$PATH"
+refuse_mount() {
+  if bash theme.sh install "$d" 2>"$d/error"; then exit 1; fi
+  grep -Fq "$1" "$d/error"
+  cmp "$d/original" "$d/refind.conf"
+  [[ ! -e "$d/refind.conf.before-digital-hands" && ! -e "$d/digital-hands" ]]
+}
+fixture_info='ext4 / rw /dev/mock' refuse_mount 'writable vfat'
+fixture_info='vfat / ro /dev/mock' refuse_mount 'writable vfat'
+fixture_info='vfat /sub rw /dev/mock' refuse_mount 'writable vfat'
+fixture_info=$'vfat / rw /dev/mock\nvfat / rw /dev/mock' refuse_mount 'Ambiguous'
+fixture_type='' refuse_mount 'EFI System Partition'
+fixture_type='0x83' refuse_mount 'EFI System Partition'
+nested_mount=1 refuse_mount 'different mount'
+(
+  flock -n 8
+  refuse_mount 'in progress'
+) 8< "$d"
+fixture_type=0xef bash theme.sh install "$d"
+bash theme.sh restore "$d"
 bash theme.sh install "$d"
 grep -Fx '    icon /EFI/refind/digital-hands/Tux.png' "$d/refind.conf"
 cmp <(grep -E 'loader|volume|timeout|default_selection' "$d/original") <(grep -E 'loader|volume|timeout|default_selection' "$d/refind.conf")
@@ -164,4 +208,55 @@ cmp "$d/original" "$d/refind.conf"
 [[ ! -e "$d/digital-hands" && ! -e "$backup" ]]
 archive=( "$d"/hands-recovery.* )
 cmp "$d/leftover.expected" "${archive[0]}/digital-hands/.DS_Store"
+
+# Inject real non-zero exits at filesystem boundaries. Each wrapper forwards
+# unrelated commands, and each case must prove that the fault was reached.
+mkdir "$base/faults"
+cat > "$base/faults/inject" <<'SH'
+#!/usr/bin/env bash
+set -eu
+tool=${0##*/}
+case "$fault:$tool:${!#}" in
+  backup:cat:refind.conf)
+    echo 'short write'
+    ;;
+  asset:cp:digital-hands/|switch:mv:refind.conf|restore:mv:refind.conf|cleanup:rm:digital-hands/Tux.png)
+    ;;
+  *)
+    exec "/usr/bin/$tool" "$@" ;;
+esac
+echo "injected $fault" >&2
+exit 42
+SH
+chmod +x "$base/faults/inject"
+for tool in cat cp mv rm; do ln -s inject "$base/faults/$tool"; done
+inject_failure() {
+  if PATH="$base/faults:$PATH" fault="$1" bash theme.sh "$2" "$d" 2>"$d/error"; then
+    echo "Expected failure at $1" >&2
+    exit 1
+  fi
+  grep -Fxq "injected $1" "$d/error"
+  if compgen -G "$d/digital-hands.??????*" >/dev/null; then exit 1; fi
+}
+inject_failure backup install
+[[ ! -e "$backup" && ! -e "$d/digital-hands" ]]
+cmp "$d/original" "$d/refind.conf"
+for stage in asset switch; do
+  inject_failure "$stage" install
+  cmp "$d/original" "$d/refind.conf"
+  cmp "$d/original" "$backup"
+  bash theme.sh recover "$d"
+  [[ ! -e "$backup" && ! -e "$d/digital-hands" ]]
+done
+bash theme.sh install "$d"
+inject_failure restore restore
+cmp "$d/themed" "$d/refind.conf"
+cmp "$d/original" "$backup"
+inject_failure cleanup restore
+cmp "$d/original" "$d/refind.conf"
+cmp "$backup" "$d/original"
+bash theme.sh recover "$d"
+bash theme.sh install "$d"
+bash theme.sh restore "$d"
+cmp "$d/original" "$d/refind.conf"
 echo "All tests passed."
