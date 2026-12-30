@@ -1,5 +1,7 @@
 # Digital Hands · rEFInd
 
+[![Theme checks](https://github.com/revanthreddyd01/digital-hands-refind/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/revanthreddyd01/digital-hands-refind/actions/workflows/checks.yml)
+
 A dark dual-boot theme for Windows and Linux. Two pixel-lit hands frame the operating systems, and a green glass highlight follows the selection.
 
 ![Digital Hands concept with Windows and Linux framed by green pixel art](preview.png)
@@ -45,7 +47,7 @@ The installer changes the wallpaper, selection tile, hidden interface elements a
 
 ### 2. Download and test
 
-[Download the project ZIP](https://github.com/revanthreddyd01/digital-hands-refind/archive/refs/heads/main.zip) and open a terminal inside the extracted folder, or clone it with Git.
+[Download Digital Hands v1.0.0 (ZIP)](https://github.com/revanthreddyd01/digital-hands-refind/archive/refs/tags/v1.0.0.zip) and open a terminal inside the extracted folder, or clone it with Git.
 
 ```bash
 git clone https://github.com/revanthreddyd01/digital-hands-refind.git
