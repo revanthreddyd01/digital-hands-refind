@@ -52,6 +52,7 @@ CONF
       /^[[:space:]]*(#|$)/ {print; next}
       {
         key=tolower($1)
+        if (target && key=="disabled") fail("Linux menu entry contains disabled")
         if (key=="scanfor") {
           if (block || ++scans>1 || $0 !~ /^[[:space:]]*scanfor[[:space:]]+manual[[:space:]]*(#.*)?$/)
             fail("Expected a single scanfor manual directive")
@@ -61,7 +62,6 @@ CONF
             fail("Expected a quoted menu name and opening brace on one line")
           block=1
           target=($0 ~ /^[[:space:]]*menuentry[[:space:]]+"Linux"[[:space:]]*[{]/)
-          if (target && tolower($0) ~ /disabled/) fail("Linux menu entry contains disabled")
           if (target && ++targets>1) fail("Multiple Linux menu entries")
         } else if ($0 ~ /^[[:space:]]*[}][[:space:]]*(#.*)?$/) {
           if (!block) fail("Unexpected closing brace")
@@ -70,8 +70,6 @@ CONF
           fail("Nested or inline blocks are unsupported")
         } else if (!block && key ~ /^(banner|banner_scale|selection_big|hideui)$/) {
           next
-        } else if (target && tolower($0) ~ /disabled/) {
-          fail("Linux menu entry contains disabled")
         } else if (target && key=="icon") {
           if (NF<2 || $2 ~ /^#/ || ++icons>1) fail("Expected one Linux icon path")
           print "    icon /EFI/refind/digital-hands/Tux.png"

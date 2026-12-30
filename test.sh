@@ -110,6 +110,31 @@ printf '\357\273\277' > "$d/refind.conf"
 cat "$d/original" >> "$d/refind.conf"
 reject 'UTF-8 BOM'
 
+cp "$d/original" "$d/refind.conf"
+sed -i '/systemd-bootx64/a\\    options "audit=disabled"' "$d/refind.conf"
+cp "$d/refind.conf" "$d/expected"
+bash theme.sh install "$d" > "$d/install.log"
+grep -Fq 'options "audit=disabled"' "$d/refind.conf"
+bash theme.sh restore "$d"
+cmp "$d/expected" "$d/refind.conf"
+
+cp "$d/original" "$d/refind.conf"
+sed -i 's|loader /EFI/systemd/systemd-bootx64.efi|loader /EFI/systemd/systemd-bootx64.efi # not disabled|' "$d/refind.conf"
+cp "$d/refind.conf" "$d/expected"
+bash theme.sh install "$d" > "$d/install.log"
+grep -Fq '# not disabled' "$d/refind.conf"
+bash theme.sh restore "$d"
+cmp "$d/expected" "$d/refind.conf"
+
+cp "$d/original" "$d/refind.conf"
+sed -i 's/menuentry "Linux" {/menuentry "Linux" { # disabled/' "$d/refind.conf"
+cp "$d/refind.conf" "$d/expected"
+bash theme.sh install "$d" > "$d/install.log"
+grep -Fq 'menuentry "Linux" { # disabled' "$d/refind.conf"
+bash theme.sh restore "$d"
+cmp "$d/expected" "$d/refind.conf"
+cp "$d/original" "$d/refind.conf"
+
 # Simulate an interruption before and after asset copying.
 for stage in backup assets; do
   cp "$d/original" "$backup"
