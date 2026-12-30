@@ -39,6 +39,8 @@ menuentry "Linux" {
 
 Use one lowercase `scanfor manual` line. Each entry needs a quoted name, an opening brace on the same line and a closing brace on its own line. Other OS entries can coexist. The installer rejects duplicate Linux entries, missing or duplicate Linux icons, nested blocks, active `include` directives and text mode before writing the backup. It only supports this simple format.
 
+**Quoted braces.** The parser checks ordinary directive lines for `{` and `}` before the first `#`, including inside quotes. For example, it rejects `options "example={value}"`. If a working boot option contains braces, keep it intact and configure the theme manually.
+
 The installer changes the wallpaper, selection tile, hidden interface elements and Linux icon. It preserves loader paths, volumes, timeout and OS defaults. It does not install rEFInd or change firmware boot order.
 
 ### 2. Download and test
@@ -87,6 +89,18 @@ sudo bash theme.sh restore /boot/efi/EFI/refind
 
 The installer keeps `refind.conf.before-digital-hands` beside the live configuration. If you edit the menu after installation, automatic restore stops to protect those edits. Compare the backup with the live file before restoring manually. If rEFInd is inaccessible, use your firmware boot menu to start your existing Linux entry and recover the backup.
 
+### 6. Recover an interrupted installation
+
+If installation stopped after creating the backup but before switching the menu, both install and restore can refuse to continue. Make sure no other installer is running. Verify that the live menu matches the backup before archiving the partial files.
+
+```bash
+dir=/boot/efi/EFI/refind
+sudo cmp "$dir/refind.conf" "$dir/refind.conf.before-digital-hands" &&
+  sudo bash theme.sh recover "$dir"
+```
+
+On success, the script prints the name of a new `hands-recovery.*` directory inside the rEFInd folder. It moves the backup and any partial theme folder there and leaves the live menu untouched. Keep the archive, check free space and retry step 4. If the files differ, the backup is missing or the menu mentions `digital-hands`, stop and inspect the files. For a completed installation use step 5 instead. Never replace a locally edited menu blindly.
+
 ## Troubleshooting
 
 | Symptom | Check |
@@ -99,7 +113,7 @@ The installer keeps `refind.conf.before-digital-hands` beside the live configura
 
 I tested the visual design on an HP OMEN 16 with Pop!_OS and Windows 11. The packaged installer and rollback were tested in a simulated EFI folder. Other firmware and resolutions may display the menu differently.
 
-GitHub Actions runs `shellcheck theme.sh test.sh` and `bash test.sh` on pushes and pull requests. Tests exercise repeat installs, rollback, local edits and rejection of ambiguous menus.
+GitHub Actions runs `shellcheck theme.sh test.sh` and `bash test.sh` on pushes to `main` and on pull requests. Tests cover repeat installs, interrupted installs, rollback, changed assets, local edits, nested entries, stray braces and text mode.
 
 To contribute, fork this repository, run `bash test.sh` and open a pull request. For display issues, include your resolution and rEFInd version. Remove personal details and disk identifiers from screenshots.
 
