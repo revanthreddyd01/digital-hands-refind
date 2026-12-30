@@ -65,7 +65,7 @@ The installer changes the wallpaper, selection tile, hidden interface elements a
 
 ### 2. Download and test
 
-Use the same revision of the scripts, assets and guide throughout. The [published v1.0.0 ZIP](https://github.com/revanthreddyd01/digital-hands-refind/archive/refs/tags/v1.0.0.zip) has its own [earlier instructions](https://github.com/revanthreddyd01/digital-hands-refind/blob/v1.0.0/README.md). To test this revision, use **Code → Download ZIP** on the branch you are reviewing and open a terminal in the extracted directory.
+[Download Digital Hands v1.0.1 (ZIP)](https://github.com/revanthreddyd01/digital-hands-refind/archive/refs/tags/v1.0.1.zip). Extract the archive and open a terminal inside the extracted folder. Use the scripts, assets and instructions from the same version.
 
 ```bash
 sha256sum -c SHA256SUMS
@@ -149,7 +149,7 @@ I tested the original visual design on an HP OMEN 16 with Pop!_OS and Windows 11
 
 GitHub Actions runs `shellcheck theme.sh test.sh` and `bash test.sh` on pushes to `main` and on pull requests. Tests cover repeat installs, interrupted installs, rollback, changed assets, local edits, rejected install paths and menus, UTF-8 BOM detection, restore with leftover files, nested entries, stray braces and text mode.
 
-The suite injects failures during backup, asset copying, menu replacement, restore and cleanup. See [contribution and hardware testing instructions](CONTRIBUTING.md) and the [release draft](RELEASE.md).
+The suite injects failures during backup, asset copying, menu replacement, restore and cleanup. See [contribution and hardware testing instructions](CONTRIBUTING.md) and the [v1.0.1 release notes](https://github.com/revanthreddyd01/digital-hands-refind/releases/tag/v1.0.1).
 
 ## Credits and license
 
